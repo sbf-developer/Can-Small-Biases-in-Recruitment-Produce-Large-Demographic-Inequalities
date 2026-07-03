@@ -1,0 +1,5 @@
+% Auto-generated summary statistics
+Pipeline (p=0.50, bias=0.02, K=5): share=0.449, ratio=0.815
+Martell top level r2=0.0: sim=53.5%
+Martell top level r2=0.01: sim=43.8%
+Martell top level r2=0.05: sim=31.0%

@@ -1,0 +1,197 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{natbib}
+\usepackage{setspace}
+\usepackage{caption}
+\usepackage{xcolor}
+
+\hypersetup{colorlinks=true, linkcolor=blue!60!black, citecolor=blue!60!black, urlcolor=blue!60!black}
+\onehalfspacing
+
+\title{\textbf{Can Small Biases in Recruitment Produce Large Demographic Inequalities?}\\[0.4em]
+\large A Computational Study with Implications for Theory and Practice}
+
+\author{Scott Brodie Forsyth}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent
+Many hiring decisions appear fair when examined one stage at a time, yet organisations still exhibit stark demographic skew at senior levels. This paper addresses a deceptively simple question: \emph{can a bias so small that it would be dismissed as trivial in a single evaluation nevertheless produce large group inequalities when recruitment and promotion unfold over many rounds?} Three complementary computational models are developed---a multi-stage hiring pipeline, a promotion-tournament simulation in the tradition of \citet{martell1996}, and a rank-based merit selection model---to show that the answer is yes under plausible structural conditions. Per-stage biases of one to three percentage points can, after several screening rounds, push cumulative selection rates below the four-fifths adverse-impact threshold. A rating bias explaining only 1\% of score variance can leave women occupying roughly one-third of the most senior positions in a pyramidal organisation \citep{martell1996}. These mechanisms are connected to field experiments documenting discrimination in callback rates \citep{bertrand2004,quillian2019} and to sociological accounts of cumulative disadvantage \citep{reskin2003,merton1968}. Throughout, the analysis distinguishes what the models \emph{can} establish (mechanisms by which small tilts compound) from what they \emph{cannot} (claims about the magnitude of bias in any specific firm). All code and figures are reproducible from the accompanying Python scripts.
+\end{abstract}
+
+\section{Introduction}
+
+Imagine two equally qualified job applicants. At each step of a hiring process---résumé screen, phone interview, technical assessment, panel interview---each has roughly the same chance of advancing. Now suppose that at \emph{every} step, one group faces a disadvantage so slight that a manager would honestly call it negligible: one percentage point, or two. Intuitively, such a whisper of bias might barely matter. Yet when decisions chain together across multiple stages, or when early career evaluations feed a promotion tournament over many years, the whisper can become a shout at the top of the organisation.
+
+This paper investigates that possibility using computational models grounded in established social-science literature. The question is not whether discrimination exists---audit studies and meta-analyses have documented it repeatedly \citep{bertrand2004,quillian2019,pager2003}---but whether \emph{small} discriminatory tilts, of the kind often labelled statistically trivial, can \emph{mechanistically} generate \emph{large} representation gaps. That distinction matters for law, policy, and everyday managerial judgement: an effect that explains 1\% of variance in a performance rating sounds inconsequential until one asks how ratings are used inside a pyramid-shaped firm where only ten people reach the executive floor \citep{martell1996,eagly1995}.
+
+The structure of the paper is as follows. Section~\ref{sec:theory} summarises the theoretical mechanisms. Section~\ref{sec:models} presents three models and their mathematics. Section~\ref{sec:results} reports simulation results. Section~\ref{sec:empirical} relates the models to empirical evidence. Section~\ref{sec:limitations} states limitations carefully. Section~\ref{sec:conclusion} concludes.
+
+\section{Why Small Tilts Can Compound}
+\label{sec:theory}
+
+Three ideas from sociology, economics, and psychology converge.
+
+\paragraph{Cumulative (dis)advantage.}
+Small early differences can snowball when later opportunities depend on earlier outcomes---a pattern described as the Matthew effect in science \citep{merton1968} and extended to careers through tournament mobility models \citep{rosenbaum1979}. In a tournament, winning round one increases the chance of competing in round two; losing round one removes that chance entirely.
+
+\paragraph{Pipeline structure.}
+Modern hiring is rarely a single decision. \citet{upturn2018} describe a funnel from sourcing through screening, interviewing, and selection; bias at any stage filters the pool for all subsequent stages. If each stage applies an independent tilt, survival probabilities multiply.
+
+\paragraph{Effect size versus practical significance.}
+\citet{eagly1995} argued that percentage-of-variance metrics (e.g.\ $r^2$) can hide real-world consequences. \citet{martell1996} answered with a computer simulation: adding a few bias points to men's performance scores---enough to explain only 1\% of rating variance---produced a heavily male top tier in an eight-level organisation. A recent replication and extension confirms sensitivity to attrition rates and rating variance, while affirming the core cumulative-advantage logic \citep{meldgin2024}.
+
+\section{Computational Models}
+\label{sec:models}
+
+Three models are implemented in Python (\texttt{models.py}; figures via \texttt{simulation.py}). Each assumes two groups of equal underlying ability unless noted; bias enters only through decision rules.
+
+\subsection{Model 1: Multi-Stage Hiring Pipeline}
+
+Suppose each group starts with equal-sized applicant pools. At each stage $k = 1,\ldots,K$, candidates advance with group-specific probabilities $p_A$ and $p_B$, where $p_B = p_A - \epsilon$ and $\epsilon \ge 0$ is a \emph{per-stage bias}. Stages are independent conditional on reaching the prior stage (a deliberate simplification; see Section~\ref{sec:limitations}).
+
+The probability that a candidate from group $B$ completes all $K$ stages is
+\begin{equation}
+  \Pr(\text{hire}_B) = \prod_{k=1}^{K} p_B = (p_A - \epsilon)^K,
+  \label{eq:pipeline}
+\end{equation}
+and analogously $\Pr(\text{hire}_A) = p_A^K$. With equal initial pools, the share of hires from group $B$ is
+\begin{equation}
+  \pi_B = \frac{(p_A - \epsilon)^K}{(p_A - \epsilon)^K + p_A^K}.
+  \label{eq:share}
+\end{equation}
+
+Under the U.S.\ Uniform Guidelines on Employee Selection Procedures \citep{eeoc1978}, adverse impact may be suspected when a group's selection rate falls below 80\% of the highest group's rate (the ``four-fifths rule''). In the symmetric two-group setup, the \emph{impact ratio} is $\Pr(\text{hire}_B)/\Pr(\text{hire}_A)$.
+
+\paragraph{Worked example.} Let $p_A = 0.50$, $\epsilon = 0.02$, and $K = 5$. Then $\Pr(\text{hire}_A) = 0.50^5 = 0.03125$ and $\Pr(\text{hire}_B) = 0.48^5 \approx 0.0255$, giving $\pi_B \approx 0.449$ and an impact ratio of $(0.48/0.50)^5 = 0.96^5 \approx 0.815$. Although this particular configuration remains \emph{above} the 80\% four-fifths threshold, the same 2-point tilt crosses it at $K=6$, where $0.96^6 \approx 0.783$. With $\epsilon = 0.03$ and $K=5$, the ratio falls to $0.94^5 \approx 0.734$, clearly triggering adverse-impact concern.
+
+\subsection{Model 2: Promotion Tournament (Martell Framework)}
+
+Model~2 follows the organisation described by \citet{martell1996}:
+\begin{itemize}
+  \item Eight hierarchical levels with headcounts $(500, 350, 200, 150, 100, 75, 40, 10)$.
+  \item Initial incumbents: 50\% women (group~0) and 50\% men (group~1) at every level.
+  \item Performance scores: $X \sim \mathcal{N}(50, 10^2)$ for both groups; men receive additive bias points~$\delta$ on each draw.
+  \item Bias calibrated to explained variance via the two-group relation $r^2 = d^2/(d^2+4)$, where Cohen's $d=\delta/\sigma$ is the standardised mean difference; solving gives $d = 2\sqrt{r^2/(1-r^2)}$ and $\delta = d\,\sigma$. For $r^2=0.01$ this yields $\delta \approx 2.01$ points, matching \citet{martell1996}; for $r^2=0.05$, $\delta \approx 4.58$.
+  \item Each turnover cycle: 15\% of positions vacated at random; each vacancy is filled by promoting the highest scorer from the level below, cascading to entry level where external hires enter from a 50/50 gender pool.
+  \item The simulation continues until every opening-cohort incumbent has left through attrition.
+\end{itemize}
+Monte Carlo averages are reported alongside the published benchmark percentages from \citet{martell1996}. Because the original simulation code is unavailable and turnover dynamics are sensitive to implementation details \citep{meldgin2024}, the present replication should be read as a structural reproduction of the tournament mechanism rather than a bit-for-bit numerical duplicate.
+
+\subsection{Model 3: Rank-Based Selection from a Merit Pool}
+
+Each group contributes $N$ applicants with latent merit $M \sim \mathcal{N}(0,1)$. The disadvantaged group receives an observable score penalty~$\delta$. The top $H$ scorers are hired. This captures ``borderline'' discrimination: most high and low performers are unaffected, but ranks near the cut-off flip \citep{dipboye2001,rivera2012}.
+
+\section{Results}
+\label{sec:results}
+
+\subsection{Pipeline Amplification}
+
+Figure~\ref{fig:pipeline} shows how per-stage bias compounds with the number of stages. With a base pass rate of 50\%, a 2-percentage-point tilt yields an impact ratio of approximately 0.82 after five stages---close to, but still above, the four-fifths line---whereas a 3-point tilt over five stages (ratio $\approx 0.73$) or a 2-point tilt over six stages (ratio $\approx 0.78$) both cross the threshold.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.95\linewidth]{figures/fig1_pipeline_amplification.pdf}
+  \caption{Left: disadvantaged group share of hires. Right: selection-rate ratio; dashed line marks the 80\% four-fifths threshold. Base pass probability 0.50; equal initial pools.}
+  \label{fig:pipeline}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.75\linewidth]{figures/fig2_pipeline_heatmap.pdf}
+  \caption{Heatmap of disadvantaged hire share across per-stage bias (horizontal axis) and number of stages (vertical axis).}
+  \label{fig:heatmap}
+\end{figure}
+
+\subsection{Promotion Tournament}
+
+Figure~\ref{fig:martell} displays the pyramidal pattern documented by \citet{martell1996}: women concentrate at lower levels while men dominate the apex, even when bias explains only 1\% of rating variance. Solid lines show the present simulation (40 runs per condition); green diamonds reproduce the published benchmark percentages from Tables~1--2 of \citet{martell1996}. At $r^2 = 0.05$, the simulated executive-level women's share (31.0\%) closely tracks the published value (29\%); at $r^2 = 0.01$, the published top-level share is 35\%---the headline finding that ``a little bias hurt women a lot'' \citep[p.~158]{martell1996}---while the present implementation yields a smaller but still substantial gap (43.8\%), as discussed in Section~\ref{sec:limitations}.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.82\linewidth]{figures/fig3_martell_pyramid.pdf}
+  \caption{Percentage of women by organisational level. Solid lines: Monte Carlo simulation (40 runs per condition, 95\% CIs). Green diamonds: published benchmarks from \citet{martell1996}.}
+  \label{fig:martell}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.68\linewidth]{figures/fig4_martell_top_level.pdf}
+  \caption{Distribution of women's representation at level~8 across simulation runs. Green diamonds: published values from \citet{martell1996}.}
+  \label{fig:martell-top}
+\end{figure}
+
+\subsection{Rank-Based Hiring}
+
+Figure~\ref{fig:rank} shows that even sub-standard-deviation score penalties materially reduce hire share when selection is competitive and cut-offs are tight.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.68\linewidth]{figures/fig5_rank_based.pdf}
+  \caption{Rank-based selection: 50 hires from 1{,}000 applicants (500 per group), identical merit distributions.}
+  \label{fig:rank}
+\end{figure}
+
+\section{Connection to Empirical Evidence}
+\label{sec:empirical}
+
+Simulations illustrate mechanisms; field experiments document real tilts. \citet{bertrand2004} sent fictitious résumés to employers in Boston and Chicago, randomising names associated with White or African-American identities. Callback rates were 10.08\% versus 6.70\%---a selection-rate ratio of $6.70/10.08 \approx 0.665$, well below the four-fifths threshold (Figure~\ref{fig:empirical}). A meta-analysis of callback audit studies finds persistent racial gaps in hiring over time \citep{quillian2019}.
+
+The Bertrand--Mullainathan design measures a \emph{single} stage (résumé screening), whereas the pipeline model shows what happens when \emph{smaller} tilts repeat across stages. Both can violate fairness norms; the mechanisms differ in magnitude and detectability.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.65\linewidth]{figures/fig6_empirical_callbacks.pdf}
+  \caption{Aggregate callback rates from \citet{bertrand2004}, Table~2 (full sample). Dashed line: 80\% of the majority-group rate.}
+  \label{fig:empirical}
+\end{figure}
+
+\section{Limitations: What Can and Cannot Be Claimed}
+\label{sec:limitations}
+
+\paragraph{What this study establishes.}
+\begin{enumerate}
+  \item \textbf{Proof of mechanism.} Small, stage-wise or rating-wise tilts \emph{can} produce large group differences under pyramidal structures, tournament promotion, and multi-stage filtering. This is a mathematical and computational fact, not an empirical estimate for a particular employer.
+  \item \textbf{Stage-wise audits are insufficient.} A process can appear fair at each stage---impact ratios near 100\%---while failing cumulatively (Model~1 with $\epsilon=0.01$ and $K=3$ yields ratio $\approx 0.94$, still above 0.80; but $\epsilon=0.02$ and $K=6$ yields $\approx 0.78$, and $\epsilon=0.03$ with $K=5$ yields $\approx 0.73$).
+  \item \textbf{Variance-based dismissal is risky.} Effects labelled ``small'' by $r^2$ may have organisationally large footprints \citep{eagly1995,martell1996}.
+\end{enumerate}
+
+\paragraph{What this study does \emph{not} establish.}
+\begin{enumerate}
+  \item \textbf{No calibration to a specific company.} Parameters are illustrative or drawn from published replication targets; the study does not measure bias at any particular organisation.
+  \item \textbf{Simplified independence.} Model~1 treats stages as independent with constant bias---real pipelines have correlated errors, learning effects, and overlapping interview panels \citep{dipboye2001}.
+  \item \textbf{Equal ability assumption.} Real group differences in credentials---themselves partly products of historical inequality---are set aside; the focus here is pure process bias.
+  \item \textbf{Time scale of promotion model.} \citet{meldgin2024} show that Martell-style gaps often require many turnover cycles (years to decades) and depend on attrition being weakly tied to performance.
+  \item \textbf{Binary groups.} The models use two groups; intersectional identities experience overlapping biases not captured here.
+  \item \textbf{Legal determinism.} Falling below 80\% is a screening rule, not a definitive legal finding; job relatedness and business necessity remain central \citep{eeoc1978}.
+  \item \textbf{Exact numerical replication.} Without access to the original 1996 simulation code, the promotion-tournament implementation may deviate modestly from published cell values even when the qualitative pyramid pattern is preserved \citep{meldgin2024}.
+\end{enumerate}
+
+\paragraph{Interpretive guardrail.}
+Simulation supports conditional statements: \emph{if} structural features resemble the model \emph{and} small tilts exist, \emph{then} large gaps can emerge. Establishing the antecedents in any setting requires mixed methods: pipeline data, audit tests, structured interviews, and monitoring of cumulative selection rates \citep{upturn2018,reskin2003}.
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+Small biases in recruitment can produce large demographic inequalities---not by magic, but by multiplication. Each screening stage applies a filter; each promotion cycle remembers the past. A tilt too small to notice in one interview round can, repeated across enough rounds, deny one group a fair share of offers. A tilt explaining 1\% of variance in annual ratings can, inside a tournament organisation, empty the executive floor of women \citep{martell1996}.
+
+For practitioners, the takeaway is diagnostic rather than fatalistic: inequalities of this kind are \emph{structurally} predictable when decisions are chained, discretionary, and pyramidal. Remedies with evidence include reducing unnecessary pipeline stages, structuring high-discretion interviews, auditing cumulative rather than stage-local selection rates, and separating evaluative noise from true performance signal \citep{dipboye2001,upturn2018,meldgin2024}. For researchers, computational translation remains, as \citet{martell1996} argued, an under-used bridge between statistical effect sizes and the lived geography of organisational power.
+
+\section*{Data and Code Availability}
+All simulations were executed with Python~3. Core logic: \texttt{models.py}; figures: \texttt{simulation.py}. Output is written to \texttt{figures/}. Random seeds are fixed for reproducibility. Dependencies are listed in \texttt{requirements.txt}.
+
+\bibliographystyle{apalike}
+\bibliography{references}
+
+\end{document}
